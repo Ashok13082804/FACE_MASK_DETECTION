@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Face Mask Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+
+<body style="justify-content: flex-start; padding-top: 4rem;">
+
+    <nav
+        style="position: absolute; top: 0; width: 100%; padding: 1rem 4rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); background: rgba(0,0,0,0.2); backdrop-filter: blur(10px);">
+        <h1 style="margin: 0; font-size: 1.25rem;">MaskGuard AI</h1>
+        <div style="display: flex; align-items: center; gap: 1.5rem;">
+            <span style="color: var(--text-muted);">Welcome, <strong style="color: white;">{{ username
+                    }}</strong></span>
+            <a href="{{ url_for('logout') }}" class="btn btn-secondary"
+                style="margin: 0; padding: 0.5rem 1rem; font-size: 0.875rem;">Logout</a>
+        </div>
+    </nav>
+
+    <div style="margin-top: 5rem; width: 100%; max-width: 900px;">
+        {% with messages = get_flashed_messages() %}
+        {% if messages %}
+        <div class="alerts">
+            {% for message in messages %}
+            <div class="alert"
+                style="background: rgba(79, 70, 229, 0.1); border-color: rgba(79, 70, 229, 0.2); color: #818cf8;">{{
+                message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+    </div>
+
+    <div class="dashboard-container">
+        <div class="main-feed">
+            <h2 style="margin-bottom: 1.5rem; font-size: 1.125rem;">Real-time Surveillance Feed</h2>
+            <div class="webcam-container" style="aspect-ratio: 16/9;">
+                <img src="{{ url_for('video_feed') }}" id="feed" onerror="handleFeedError()"
+                    style="width: 100%; height: 100%; object-fit: cover;">
+                <div class="status-badge status-online">LIVE</div>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem;">
+                <p style="text-align: left; margin: 0;">System identifying mask compliance in real-time.</p>
+                <button onclick="reloadFeed()" class="btn btn-secondary"
+                    style="width: auto; padding: 0.4rem 0.8rem; font-size: 0.75rem; margin: 0;">Reload Feed</button>
+            </div>
+        </div>
+
+        <div class="stats-panel">
+            <div class="stat-card">
+                <div class="stat-label">System Status</div>
+                <div class="stat-value" style="color: var(--success-color);">Active</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">AI Confidence</div>
+                <div id="confidence" class="stat-value">98.4%</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Last Detection</div>
+                <div id="lastDetection" class="stat-value" style="font-size: 1rem;">Just now</div>
+            </div>
+
+            <a href="{{ url_for('download_report') }}" class="btn"
+                style="margin-top: 1rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                Download PDF Report
+            </a>
+
+            <div
+                style="margin-top: auto; padding: 1rem; background: rgba(79, 70, 229, 0.1); border-radius: 12px; border: 1px solid rgba(79, 70, 229, 0.2);">
+                <p style="margin: 0; font-size: 0.75rem; color: #818cf8;">Security Protocol: Access restricted to
+                    authorized personnel only.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function reloadFeed() {
+            console.log("Reloading video feed...");
+            const feed = document.getElementById('feed');
+            feed.src = "{{ url_for('video_feed') }}?" + new Date().getTime();
+        }
+
+        function handleFeedError() {
+            console.error("Video feed failed to load.");
+            setTimeout(reloadFeed, 2000); // Auto-retry in 2s
+        }
+    </script>
+</body>
+
+</html>

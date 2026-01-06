@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Face Mask Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+
+<body>
+    <div class="container">
+        <h1>Face Lock Login</h1>
+        <p>Unlock access using face recognition.</p>
+
+        {% with messages = get_flashed_messages() %}
+        {% if messages %}
+        <div class="alerts">
+            {% for message in messages %}
+            <div class="alert">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <div class="webcam-container">
+            <video id="video" autoplay muted></video>
+            <div class="status-badge" id="cameraStatus">Camera Offline</div>
+        </div>
+
+        <div id="loginStatus" style="margin-bottom: 1rem; font-weight: 500;">Position your face in the frame...</div>
+
+        <button type="button" class="btn" id="loginBtn">Start Recognition</button>
+
+        <p style="margin-top: 1rem;">New user? <a href="{{ url_for('register') }}"
+                style="color: var(--primary-color);">Register here</a></p>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const loginBtn = document.getElementById('loginBtn');
+        const loginStatus = document.getElementById('loginStatus');
+        const cameraStatus = document.getElementById('cameraStatus');
+
+        let isScanning = false;
+
+        let activeStream = null;
+
+        // Access Webcam
+        async function startWebcam() {
+            try {
+                activeStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = activeStream;
+                cameraStatus.innerText = "Camera Online";
+                cameraStatus.classList.add('status-online');
+            } catch (err) {
+                console.error("Error accessing webcam: ", err);
+                cameraStatus.innerText = "Access Denied";
+                cameraStatus.classList.add('status-offline');
+            }
+        }
+
+        startWebcam();
+
+        function stopWebcam() {
+            if (activeStream) {
+                activeStream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        window.onbeforeunload = stopWebcam;
+
+        loginBtn.addEventListener('click', () => {
+            if (isScanning) return;
+            isScanning = true;
+            loginBtn.innerText = "Scanning...";
+            loginBtn.disabled = true;
+            scanFace();
+        });
+
+        async function scanFace() {
+            if (!isScanning) return;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+
+            const dataUrl = canvas.toDataURL('image/jpeg');
+
+            // 1. Get current encoding of this frame
+            const encResponse = await fetch('/get_encoding', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: dataUrl })
+            });
+
+            const encResult = await encResponse.json();
+
+            if (encResult.success) {
+                // 2. Send encoding to login_face route
+                const loginResponse = await fetch('/login_face', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ encoding: encResult.encoding })
+                });
+
+                const loginResult = await loginResponse.json();
+
+                if (loginResult.success) {
+                    loginStatus.innerText = "Access Granted! Redirecting...";
+                    loginStatus.style.color = "var(--success-color)";
+                    stopWebcam(); // Release camera for the dashboard
+                    setTimeout(() => {
+                        window.location.href = loginResult.redirect;
+                    }, 1000);
+                } else {
+                    loginStatus.innerText = "Face Mismatch. Retrying...";
+                    setTimeout(scanFace, 2000); // Retry after 2s
+                }
+            } else {
+                loginStatus.innerText = "No face detected. Please adjust position.";
+                setTimeout(scanFace, 2000);
+            }
+        }
+    </script>
+</body>
+
+</html>

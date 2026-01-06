@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - Face Mask Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+
+<body>
+    <div class="container">
+        <h1>Face Registration</h1>
+        <p>Register your face for secure biometric login.</p>
+
+        {% with messages = get_flashed_messages() %}
+        {% if messages %}
+        <div class="alerts">
+            {% for message in messages %}
+            <div class="alert">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <form action="{{ url_for('register') }}" method="POST" id="regForm">
+            <div class="input-group">
+                <label for="username">Full Name / Username</label>
+                <input type="text" id="username" name="username" placeholder="e.g. John Doe" required>
+            </div>
+
+            <div class="webcam-container">
+                <video id="video" autoplay muted></video>
+                <div class="status-badge" id="cameraStatus">Camera Offline</div>
+            </div>
+
+            <input type="hidden" id="face_encoding" name="face_encoding">
+
+            <button type="button" class="btn" id="captureBtn">Capture Face</button>
+            <button type="submit" class="btn btn-secondary" id="submitBtn" disabled>Complete Registration</button>
+        </form>
+
+        <p style="margin-top: 1rem;">Already have an account? <a href="{{ url_for('index') }}"
+                style="color: var(--primary-color);">Log In</a></p>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const captureBtn = document.getElementById('captureBtn');
+        const submitBtn = document.getElementById('submitBtn');
+        const faceEncodingInput = document.getElementById('face_encoding');
+        const cameraStatus = document.getElementById('cameraStatus');
+
+        let activeStream = null;
+
+        // Access Webcam
+        async function startWebcam() {
+            try {
+                activeStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = activeStream;
+                cameraStatus.innerText = "Camera Online";
+                cameraStatus.classList.add('status-online');
+            } catch (err) {
+                console.error("Error accessing webcam: ", err);
+                cameraStatus.innerText = "Access Denied";
+                cameraStatus.classList.add('status-offline');
+            }
+        }
+
+        startWebcam();
+
+        // Release camera when leaving or before redirect
+        function stopWebcam() {
+            if (activeStream) {
+                activeStream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        window.onbeforeunload = stopWebcam;
+
+        captureBtn.addEventListener('click', async () => {
+            captureBtn.innerText = "Capturing...";
+            captureBtn.disabled = true;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+
+            const dataUrl = canvas.toDataURL('image/jpeg');
+
+            // Send to server to get encoding
+            const response = await fetch('/get_encoding', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: dataUrl })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                faceEncodingInput.value = JSON.stringify(result.encoding);
+                captureBtn.innerText = "Face Captured!";
+                captureBtn.style.background = "var(--success-color)";
+                submitBtn.disabled = false;
+            } else {
+                alert("Could not detect face. Please try again.");
+                captureBtn.innerText = "Retry Capture";
+                captureBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+
+</html>
